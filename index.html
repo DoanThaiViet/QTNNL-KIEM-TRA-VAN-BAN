@@ -146,7 +146,7 @@ mark{background:var(--mark);padding:0 2px;border-radius:3px;color:inherit;box-sh
     <div class="res-head">
       <div><div class="fname" id="fname"></div><div class="fmeta" id="fmeta"></div></div>
       <div class="actions">
-        <button class="btn primary" id="btnWord">Tải bản Word có ghi chú lỗi</button>
+        <button class="btn primary" id="btnWord">Tải bản Word đã chỉnh thể thức</button>
         <button class="btn" id="btnCsv">Tải danh sách lỗi (Excel)</button>
         <button class="btn" id="btnPrint">In kết quả</button>
         <button class="btn" id="btnAgain">Kiểm tra tệp khác</button>
@@ -164,11 +164,11 @@ mark{background:var(--mark);padding:0 2px;border-radius:3px;color:inherit;box-sh
       <ol>
         <li>Bấm <b>Chọn tài liệu trên máy</b>, chọn tệp Word (.docx) hoặc Excel (.xlsx). Có thể kéo tệp từ thư mục thả vào khung.</li>
         <li>Máy liệt kê các điểm cần xem. Ô màu đỏ là <b>Cần sửa</b>, ô màu cam là <b>Nên xem lại</b> (máy chưa chắc chắn). Chữ tô vàng là chỗ bị đánh dấu.</li>
-        <li>Với tệp Word: bấm <b>Tải bản Word có ghi chú lỗi</b>. Mở tệp tải về, mỗi lỗi hiện thành một ghi chú ở lề phải. Sửa xong, xóa ghi chú: thẻ <i>Xem lại (Review)</i> → <i>Xóa (Delete)</i> → <i>Xóa tất cả chú thích</i>.</li>
+        <li>Với tệp Word: bấm <b>Tải bản Word đã chỉnh thể thức</b>. Trong tệp tải về, máy đã tự chỉnh lề, phông, cỡ chữ, giãn dòng; các lỗi còn lại hiện thành ghi chú ở lề phải (mỗi loại lỗi một ghi chú). Sửa xong, xóa ghi chú: thẻ <i>Xem lại (Review)</i> → <i>Xóa (Delete)</i> → <i>Xóa tất cả chú thích</i>.</li>
         <li>Lưu tệp, rồi bấm <b>Kiểm tra tệp khác</b> để kiểm tra lại bản đã sửa trước khi trình Lãnh đạo Ban.</li>
         <li>Tệp .doc hoặc .xls đời cũ: mở bằng Word/Excel, chọn <i>Lưu thành (Save As)</i> → định dạng .docx hoặc .xlsx rồi tải lên.</li>
       </ol>
-      <p>Máy chỉ đánh dấu, không tự sửa tài liệu. Chỗ nào máy báo nhưng thực tế đúng (tên riêng, thuật ngữ chuyên môn), bấm <b>Bỏ qua từ này</b> để lần sau máy không báo nữa.</p>
+      <p>Máy chỉ tự chỉnh thể thức; chính tả và câu chữ máy chỉ đánh dấu, không tự sửa. Chỗ nào máy báo nhưng thực tế đúng (tên riêng, thuật ngữ chuyên môn), bấm <b>Bỏ qua từ này</b> để lần sau máy không báo nữa.</p>
     </div>
   </details>
 
@@ -533,7 +533,9 @@ function textChecks(paras, agg, state, opt){
     { const re=/(?<![\d.\/-])(\d{1,2})([\/.-])(\d{1,2})\2(\d{4})(?!\d)/g; let m;
       while((m=re.exec(t))){ const d=+m[1], mo=+m[3], y=+m[4], dim=new Date(y,mo,0).getDate();
         if(mo<1||mo>12||d<1||d>dim){ agg.add('dt:bad:'+m[0],{cat:'consist',sev:'error',title:'Ngày tháng không có thật',word:m[0],sug:'Kiểm tra lại ngày, tháng'},occ(m.index,m.index+m[0].length)); continue; }
-        if(m[2]!=='/'||m[1].length<2||m[3].length<2) agg.add('dt:fmt',{cat:'consist',sev:'error',title:'Ngày tháng chưa đúng dạng dd/mm/yyyy',word:m[0],sug:String(d).padStart(2,'0')+'/'+String(mo).padStart(2,'0')+'/'+y},occ(m.index,m.index+m[0].length)); } }
+        const dOk=!(d<10&&m[1].length<2), mOk=!(mo<=2&&m[3].length<2);
+        if(m[2]!=='/'||!dOk||!mOk){ const why=m[2]!=='/'?'dùng dấu "/" giữa ngày, tháng, năm':!dOk?'ngày nhỏ hơn 10 phải thêm số 0':'tháng 1, tháng 2 phải thêm số 0';
+          agg.add('dt:fmt',{cat:'consist',sev:'error',title:'Cách ghi ngày tháng: '+why,word:m[0],sug:String(d).padStart(2,'0')+'/'+(mo<=2?String(mo).padStart(2,'0'):m[3])+'/'+y},occ(m.index,m.index+m[0].length)); } } }
     { const re=/ngày\s+(\d{1,2})\s+tháng\s+(\d{1,2})\s+năm\s+(\d{4})/giu; let m;
       while((m=re.exec(t))){ const d=m[1], mo=m[2]; let bad='';
         if(+d<10 && d.length<2) bad='ngày nhỏ hơn 10 phải thêm số 0 (ví dụ: ngày 05)';
@@ -911,6 +913,72 @@ function addComment(doc,P,s,e,id){
   const f=inR[0].run, l=inR[inR.length-1].run;
   f.parentNode.insertBefore(rs,f); l.parentNode.insertBefore(re,l.nextSibling); re.parentNode.insertBefore(rr,re.nextSibling);
 }
+/* ---- Tự chỉnh thể thức trong bản xuất ---- */
+const ORD={
+ rPr:['rStyle','rFonts','b','bCs','i','iCs','caps','smallCaps','strike','dstrike','outline','shadow','emboss','imprint','noProof','snapToGrid','vanish','webHidden','color','spacing','w','kern','position','sz','szCs','highlight','u','effect','bdr','shd','fitText','vertAlign','rtl','cs','em','lang','eastAsianLayout','specVanish','oMath'],
+ pPr:['pStyle','keepNext','keepLines','pageBreakBefore','framePr','widowControl','numPr','suppressLineNumbers','pBdr','shd','tabs','suppressAutoHyphens','kinsoku','wordWrap','overflowPunct','topLinePunct','autoSpaceDE','autoSpaceDN','bidi','adjustRightInd','snapToGrid','spacing','ind','contextualSpacing','mirrorIndents','suppressOverlap','jc','textDirection','textAlignment','textboxTightWrap','outlineLvl','divId','cnfStyle','rPr','sectPr','pPrChange'],
+ tcPr:['cnfStyle','tcW','gridSpan','hMerge','vMerge','tcBorders','shd','noWrap','tcMar','textDirection','tcFitText','vAlign','hideMark'],
+ tblPr:['tblStyle','tblpPr','tblOverlap','bidiVisual','tblStyleRowBandSize','tblStyleColBandSize','tblW','jc','tblCellSpacing','tblInd','tblBorders','shd','tblLayout','tblCellMar','tblLook','tblCaption','tblDescription','tblPrChange'],
+ trPr:[]};
+const FIXLABEL=[[/^pg:(mar|size)/,'lề và khổ giấy'],[/^ft:/,'phông chữ'],[/^fs:/,'cỡ chữ'],[/^pj$/,'căn đều hai bên'],[/^pi:/,'thụt đầu dòng'],[/^pl:/,'giãn dòng'],[/^ps:/,'khoảng cách đoạn'],
+ [/^(ti|sj|kg|qh|tn|dd|so)$/,'phần đầu văn bản'],[/^(nn|nn:l:.*|sg:cv|sg:nm)$/,'nơi nhận, chữ ký'],[/^ap/,'phụ lục'],[/^tb:(bd|hb|hs|rh)/,'bảng']];
+const fixLabel=g=>{ if(g.cat!=='format') return null; if(/^ft:/.test(g.key)&&LEGACY.test(g.key.slice(3))) return null; const f=FIXLABEL.find(x=>x[0].test(g.key)); return f?f[1]:null; };
+function autoFix(ctx,res,groups){
+  const doc=ctx.doc, mk=n=>doc.createElementNS(W,'w:'+n);
+  const getPr=(el,name)=>{ let pr=ch(el,name); if(!pr){ pr=mk(name); const pre=name==='trPr'?ch(el,'tblPrEx'):null; el.insertBefore(pr,pre?pre.nextSibling:el.firstChild); } return pr; };
+  const put=(pr,name,attrs,merge)=>{ const O=ORD[pr.localName]||[]; let e=ch(pr,name);
+    if(!e||!merge){ if(e) e.remove(); e=mk(name); const ix=O.indexOf(name); const nx=ix<0?null:[...pr.children].find(c=>O.indexOf(c.localName)>ix); pr.insertBefore(e,nx||null); }
+    for(const [k,v] of Object.entries(attrs||{})){ if(v===null) e.removeAttributeNS(W,k); else e.setAttributeNS(W,'w:'+k,String(v)); } return e; };
+  const runs=P=>[...P.el.getElementsByTagNameNS(W,'r')];
+  const R=(P,o)=>{ for(const r of runs(P)){ const pr=getPr(r,'rPr');
+    if(o.font){ put(pr,'rFonts',{ascii:TNR,hAnsi:TNR,cs:TNR,eastAsia:TNR}); }
+    if(o.b!==undefined){ put(pr,'b',o.b?{}:{val:0}); put(pr,'bCs',o.b?{}:{val:0}); }
+    if(o.i!==undefined){ put(pr,'i',o.i?{}:{val:0}); put(pr,'iCs',o.i?{}:{val:0}); }
+    if(o.sz){ put(pr,'sz',{val:o.sz}); put(pr,'szCs',{val:o.sz}); } } };
+  const Pp=(P,o)=>{ const pr=getPr(P.el,'pPr');
+    if(o.jc) put(pr,'jc',{val:o.jc});
+    if(o.first) put(pr,'ind',{firstLine:567,hanging:null},true);
+    if(o.line) put(pr,'spacing',{line:240,lineRule:'auto'},true);
+    if(o.sp) put(pr,'spacing',{before:120,after:120,beforeAutospacing:null,afterAutospacing:null},true);
+    if(o.pbb) put(pr,'pageBreakBefore',{}); };
+  const tblOf=P=>closest(P.el,'tbl');
+  const fixed=new Set();
+  for(const g of groups){ if(!fixLabel(g)) continue; const k=g.key;
+    if(/^pg:/.test(k)){ for(const sp of ctx.body.getElementsByTagNameNS(W,'sectPr')){ const pg=ch(sp,'pgSz'), mar=ch(sp,'pgMar');
+        const land=pg&&(wa(pg,'orient')==='landscape'||+wa(pg,'w')>+wa(pg,'h'));
+        if(k==='pg:size'&&pg){ pg.setAttributeNS(W,'w:w',land?16838:11906); pg.setAttributeNS(W,'w:h',land?11906:16838); }
+        if(k==='pg:mar'&&mar&&!land) for(const [a,v] of [['top',1134],['bottom',1134],['left',1701],['right',1134]]) mar.setAttributeNS(W,'w:'+a,v); }
+      fixed.add(g); continue; }
+    const Ps=g.occ.map(o=>ctx.paras[o.p]).filter(Boolean);
+    for(const P of Ps){
+      if(/^ft:/.test(k)) R(P,{font:1});
+      else if(/^fs:body/.test(k)) R(P,{sz:26});
+      else if(/^fs:(tbl|app)/.test(k)) R(P,{sz:22});
+      else if(k==='pj') Pp(P,{jc:'both'});
+      else if(/^pi:/.test(k)) Pp(P,{first:1});
+      else if(/^pl:/.test(k)) Pp(P,{line:1});
+      else if(/^ps:/.test(k)) Pp(P,{sp:1});
+      else if(k==='ti'){ Pp(P,{jc:'center'}); R(P,{sz:28,b:1}); }
+      else if(k==='sj'||k==='ap1'){ Pp(P,{jc:'center'}); R(P,{sz:26,b:1}); }
+      else if(k==='ap2'){ Pp(P,{jc:'center'}); R(P,{sz:24,b:1}); }
+      else if(/^ap:pb/.test(k)) Pp(P,{pbb:1});
+      else if(k==='kg'||k==='tn'||k==='sg:cv') R(P,{sz:26,b:1});
+      else if(k==='qh'||k==='sg:nm') R(P,{sz:24,b:1});
+      else if(k==='dd') R(P,{sz:24,i:1});
+      else if(k==='so') R(P,{sz:24});
+      else if(k==='nn') R(P,{sz:24,b:1,i:1});
+      else if(/^nn:l:/.test(k)) R(P,{sz:22});
+      else if(/^tb:/.test(k)){ const t=tblOf(P); if(!t) continue; const rows=kids(t,'tr');
+        if(/^tb:bd/.test(k)){ const tp=getPr(t,'tblPr'); const bd=put(tp,'tblBorders',{}); for(const s of ['top','left','bottom','right','insideH','insideV']){ const e=mk(s); e.setAttributeNS(W,'w:val','nil'); bd.appendChild(e); }
+          for(const tc of t.getElementsByTagNameNS(W,'tc')){ const b=ch(ch(tc,'tcPr'),'tcBorders'); if(b) b.remove(); } }
+        if(k==='tb:hb') for(const tc of kids(rows[0],'tc')) for(const p of kids(tc,'p')) R({el:p},{b:1});
+        if(k==='tb:hs') for(const tc of kids(rows[0],'tc')) put(getPr(tc,'tcPr'),'shd',{val:'clear',color:'auto',fill:'D9D9D9'});
+        if(k==='tb:rh') put(getPr(rows[0],'trPr'),'tblHeader',{}); }
+    }
+    fixed.add(g);
+  }
+  return fixed;
+}
 const XMLDECL='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n';
 const ser=d=>{ const s=new XMLSerializer().serializeToString(d); return s.startsWith('<?xml')?s:XMLDECL+s; };
 async function exportDocx(buf, res){
@@ -930,22 +998,21 @@ async function exportDocx(buf, res){
   const addC=(lines)=>{ const c=cdoc.createElementNS(W,'w:comment'); c.setAttributeNS(W,'w:id',String(id)); c.setAttributeNS(W,'w:author','Kiểm tra tự động'); c.setAttributeNS(W,'w:initials','KT'); c.setAttributeNS(W,'w:date',now);
     for(const ln of lines){ const cp=cdoc.createElementNS(W,'w:p'), cr=cdoc.createElementNS(W,'w:r'), ct=cdoc.createElementNS(W,'w:t'); ct.setAttributeNS('http://www.w3.org/XML/1998/namespace','xml:space','preserve'); ct.textContent=ln; cr.appendChild(ct); cp.appendChild(cr); c.appendChild(cp); }
     cdoc.documentElement.appendChild(c); id++; total++; };
+  const fixed=autoFix(ctx,res,ordered);
+  const nos=g=>[...new Set(g.occ.map(o=>(res.paras[o.p]||{}).no).filter(Boolean))];
+  const where=g=>{ const n=nos(g); return n.length>1?` (gặp ${g.occ.length} chỗ: đoạn ${n.slice(0,6).join(', ')}${n.length>6?'…':''})`:''; };
+  const anchor=o=>{ const P=ctx.paras[o.p]; if(!P) return false; const rs=P.map[Math.min(o.s,P.map.length-1)], re=P.map[Math.min(o.e,P.map.length-1)]; addComment(doc,P,rs,re,id); return true; };
   const fmt=ordered.filter(g=>g.cat==='format');
   if(fmt.length){
+    const done=[...new Set([...fixed].map(fixLabel))], left=fmt.filter(g=>!fixed.has(g));
     const P0=ctx.paras.find(p=>p.t.trim())||ctx.paras[0];
-    const where=o=>{ const p=res.paras[o.p]; return p?`đoạn thứ ${p.no||'?'}: “${p.t.trim().slice(0,40)}${p.t.trim().length>40?'…':''}”`:''; };
     addComment(doc,P0,0,P0.raw.length,id);
-    addC([`[Thể thức - tổng hợp] Văn bản có ${fmt.length} điểm thể thức cần chỉnh:`,
-      ...fmt.map((g,k)=>`${k+1}. ${g.title}${g.occ.length>1?` - gặp ở ${g.occ.length} đoạn, ví dụ ${where(g.occ[0])}`:g.occ[0]?` - ${where(g.occ[0])}`:''}. Gợi ý: ${g.sug}`)]);
+    addC([ done.length?`[Thể thức] Máy đã tự chỉnh trong bản này: ${done.join(', ')}.`:'[Thể thức]',
+      ...(left.length?['Còn cần tự chỉnh:',...left.map(g=>`- ${g.title}${where(g)||(nos(g)[0]?` (đoạn ${nos(g)[0]})`:'')}. ${g.sug}`)]:['Không còn điểm thể thức nào cần tự chỉnh.']) ]);
   }
   for(const g of ordered.filter(g=>g.cat!=='format')){
-    const occs=g.occ.slice(0,40), more=0;
-    for(const [oi,o] of occs.entries()){
-      const P=ctx.paras[o.p]; if(!P) continue;
-      const rs=P.map[Math.min(o.s,P.map.length-1)], re=P.map[Math.min(o.e,P.map.length-1)];
-      addComment(doc,P,rs,re,id);
-      addC([`[${CATLABEL[g.cat]} - ${g.sev==='error'?'Cần sửa':'Nên xem lại'}] ${g.title}${g.multi&&g.word?': '+g.word:''}${g.sug?'. Gợi ý: '+g.sug:''}`]);
-    }
+    const o=g.occ[0]; if(!o||!anchor(o)) continue;
+    addC([`[${CATLABEL[g.cat]} - ${g.sev==='error'?'Cần sửa':'Nên xem lại'}] ${g.title}${g.multi&&g.word?': '+g.word:''}${g.sug?'. Gợi ý: '+g.sug:''}${where(g)}`]);
   }
   const ct=X(await zip.text(ctPath)); const CNS=ct.documentElement.namespaceURI;
   if(![...ct.documentElement.children].some(o=>o.getAttribute('PartName')==='/'+cPath)){ const o=ct.createElementNS(CNS,'Override'); o.setAttribute('PartName','/'+cPath); o.setAttribute('ContentType','application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml'); ct.documentElement.appendChild(o); }
@@ -998,7 +1065,7 @@ function render(){
   const nErr=issues.filter(g=>g.sev==='error').length, nWarn=issues.length-nErr;
   const v=$('#verdict');
   if(!issues.length){ v.className='verdict good'; v.innerHTML='<div class="v1">Máy không phát hiện lỗi theo các tiêu chí tự động.</div><div class="v2">Người viết vẫn cần tự đọc lại nội dung, số liệu và căn cứ trước khi trình (xem mục cuối trang).</div>'; }
-  else if(nErr){ v.className='verdict bad'; v.innerHTML=`<div class="v1">${nErr} lỗi cần sửa và ${nWarn} điểm nên xem lại trước khi trình</div><div class="v2">${res.kind==='docx'?'Bấm "Tải bản Word có ghi chú lỗi" để sửa ngay trên văn bản.':'Sửa trực tiếp trong tệp Excel theo vị trí ô ghi bên dưới.'}</div>`; }
+  else if(nErr){ v.className='verdict bad'; v.innerHTML=`<div class="v1">${nErr} lỗi cần sửa và ${nWarn} điểm nên xem lại trước khi trình</div><div class="v2">${res.kind==='docx'?'Bấm "Tải bản Word đã chỉnh thể thức": máy tự chỉnh lề, cỡ chữ, giãn dòng; lỗi còn lại hiện thành ghi chú.':'Sửa trực tiếp trong tệp Excel theo vị trí ô ghi bên dưới.'}</div>`; }
   else { v.className='verdict mid'; v.innerHTML=`<div class="v1">Không có lỗi chắc chắn, còn ${nWarn} điểm nên xem lại</div><div class="v2">Các điểm này máy chưa chắc là sai; người viết đọc và quyết định.</div>`; }
   const tiles=[{id:'all',label:'Tất cả',desc:'Mọi nhóm'},...CATS];
   $('#tiles').innerHTML=tiles.map(c=>{ const n=c.id==='all'?issues.length:issues.filter(g=>g.cat===c.id).length;
@@ -1012,7 +1079,7 @@ function render(){
       <div class="ih"><div class="it">${esc(g.title)}</div><div class="tags"><span class="tag ${g.sev}">${g.sev==='error'?'Cần sửa':'Nên xem lại'}</span><span class="tag">${CATLABEL[g.cat]}</span>${!g.multi&&g.occ.length>1?`<span class="tag">${g.occ.length} lần</span>`:''}</div></div>
       ${g.multi&&g.word?`<div class="sug">Các cách viết đang có: <b style="color:var(--ink)">${esc(g.word)}</b></div>`:''}
       ${o?`<div class="ctx">${ctxHtml(o)}</div>`:''}
-      ${g.sug?`<div class="sug">Gợi ý: <b>${esc(g.sug)}</b></div>`:''}
+      ${g.sug?`<div class="sug">Gợi ý: <b>${esc(g.sug)}</b></div>`:''}${fixLabel(g)?'<div class="sug">Máy tự chỉnh mục này trong bản Word tải về.</div>':''}
       ${where?`<div class="loc">Vị trí: ${esc(where)}</div>`:''}
       <div class="irow">
         <label class="chk"><input type="checkbox" data-done="${esc(g.key)}" ${done?'checked':''}> Đã sửa</label>
