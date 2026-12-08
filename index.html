@@ -566,7 +566,7 @@ function textChecks(paras, agg, state, opt){
     // ---- Viết tắt
     if(!['head','foot','cell','sign'].includes(z) && !isCaps(t) && !p.decor){
       const re=/(?<![\p{L}\p{M}\d\/\-.])[A-ZĐ][A-ZĐ0-9&]{1,9}(?![\p{L}\p{M}\d\/\-])/gu; let m;
-      while((m=re.exec(t))){ const a=m[0]; if(/^[IVXLC]+$/.test(a)||!/[A-ZĐ].*[A-ZĐ]/.test(a)||CFG.ignore.has(a.toLowerCase())) continue;
+      while((m=re.exec(t))){ const a=m[0]; if(/^[IVXLC]+$/.test(a)||!/[A-ZĐ].*[A-ZĐ]/.test(a)||CFG.ignore.has(a.toLowerCase())||(/^[A-ZĐ]+$/.test(a)&&analyze(a.toLowerCase()).ok)) continue;
         const inDef=t[m.index-1]==='(' && t[m.index+a.length]===')';
         const ord=p.i*100000+m.index;
         if(inDef || new RegExp('(?:gọi tắt là|viết tắt là)\\s*[“"]?$','iu').test(t.slice(0,m.index))){ if(!defined.has(a)) defined.set(a,ord); }
